@@ -18,7 +18,7 @@ def show(t, n=2500):
     print(re.sub(r"\s+", " ", t[:n]))
 
 
-for js in ["/_nuxt/b892674.js", "/_nuxt/3abb018.js", "/_nuxt/fe72b44.js"]:
+for js in []:
     s = get("https://taiwanindex.com.tw" + js)
     for m in re.findall(r'.{100}media_event.{120}', s)[:8]:
         print("   ctx", m)
@@ -28,8 +28,8 @@ home = get("https://taiwanindex.com.tw/news")
 for m in re.findall(r'.{80}(?:baseURL|browserBaseURL|fileDownloadHost|apiHost).{120}', home)[:6]:
     print("   home cfg", m)
 
-for base in ["https://taiwanindex.com.tw/api", "https://taiwanindex.com.tw"]:
-    t = get(base + "/media_event/news?page=1&per_page=20")
+for base in ["https://backend.taiwanindex.com.tw/api"]:
+    t = get(base + "/media_event/news?page=1&per_page=30")
     show(t, 4000)
     if t.startswith("{") or t.startswith("["):
         try:
@@ -40,7 +40,7 @@ for base in ["https://taiwanindex.com.tw/api", "https://taiwanindex.com.tw"]:
                 print("  ITEM", json.dumps(it, ensure_ascii=False)[:400])
             if items:
                 iid = items[0].get("id")
-                for u in [f"{base}/media_event/news/{iid}", f"{base}/news/{iid}"]:
+                for u in [f"{base}/media_event/news/{iid}", f"{base}/media_event/news/{items[1].get('id')}", f"{base}/meta/news"]:
                     show(get(u), 5000)
         except Exception as ex:
             print("parse", ex)
