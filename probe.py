@@ -3,9 +3,9 @@ H = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36
      "Accept-Language": "zh-TW,zh;q=0.9"}
 
 
-def get(u):
+def get(u, hdr=None):
     try:
-        r = urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=30)
+        r = urllib.request.urlopen(urllib.request.Request(u, headers={**H, **(hdr or {})}), timeout=30)
         b = r.read()
         try:
             t = b.decode("utf-8")
@@ -22,33 +22,39 @@ def show(t, n=2500):
     print(re.sub(r"\s+", " ", t[:n]))
 
 
+def strip(t):
+    t = re.sub(r"<script.*?</script>|<style.*?</style>", " ", t, flags=re.S)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t))
+
+
 t = get("https://taiwanindex.com.tw/news")
-show(t, 3000)
-for m in sorted(set(re.findall(r'(?:src|href)="([^"]+)"', t)))[:120]:
-    print("  L", m)
-for u in ["https://taiwanindex.com.tw/api/news", "https://taiwanindex.com.tw/news/list"]:
-    show(get(u), 800)
+print("news hrefs", sorted(set(re.findall(r'href="(/news/[^"]+)"', t)))[:40])
+i = t.find("__NUXT__")
+print("NUXT at", i)
+show(t[i:i + 6000] if i > 0 else "", 6000)
+txt = strip(t)
+i = txt.find("審核")
+show(txt[max(0, i - 2000):i + 3000], 5000)
+links = sorted(set(re.findall(r'href="(/news/[^"]+)"', t)))
+for l in links[:2]:
+    d = get("https://taiwanindex.com.tw" + l)
+    print("  pdf/links:", sorted(set(re.findall(r'(?:href|src)="([^"]+\.(?:pdf|xlsx?|csv|zip)[^"]*)"', d)))[:20])
+    show(strip(d)[:4000], 4000)
+    j = d.find("__NUXT__")
+    show(d[j:j + 3000] if j > 0 else "", 3000)
 
 t = get("https://www.moneydj.com/ETF/X/Basic/Basic0007a.xdjhtm?etfid=00927.TW")
-i = t.find("華邦")
-print("idx", i)
-show(t[max(0, i - 1500):i + 1500] if i > 0 else t, 3000)
+txt = strip(t)
+i = txt.find("持股")
+show(txt[max(0, i - 200):i + 3000], 3200)
+t = get("https://www.moneydj.com/ETF/X/Basic/Basic0007B.xdjhtm?etfid=00927.TW")
+txt = strip(t)
+i = txt.find("個股名稱")
+show(txt[max(0, i - 300):i + 4000], 4300)
 
-for u in ["https://www.twse.com.tw/zh/ETFortune/etfInfo/00927",
-          "https://www.twse.com.tw/rwd/zh/ETFortune/etfInfo?stockNo=00927&response=json"]:
-    show(get(u), 1500)
-
-t = get("https://openapi.twse.com.tw/v1/opendata/t187ap04_L")
-try:
-    j = json.loads(t)
-    e = [r for r in j if str(r.get("公司代號", "")).startswith("00")]
-    print("etf news", len(e))
-    print(json.dumps(e[:6], ensure_ascii=False)[:4000])
-except Exception as ex:
-    print(ex)
-
-t = get("https://news.google.com/rss/search?q=%E6%8C%87%E6%95%B8%20%E5%AE%9A%E6%9C%9F%E5%AF%A9%E6%A0%B8%20%E6%88%90%E5%88%86%E8%82%A1%20when:14d&hl=zh-TW&gl=TW&ceid=TW:zh-Hant")
-for it in re.findall(r"<item>(.*?)</item>", t, re.S)[:15]:
-    print(" N", re.search(r"<title>(.*?)</title>", it).group(1), re.search(r"<pubDate>(.*?)</pubDate>", it).group(1))
-    d = re.search(r"<description>(.*?)</description>", it, re.S)
-    print("   D", d.group(1)[:300] if d else "")
+t = get("https://www.twse.com.tw/zh/ETFortune/etfInfo/00927")
+print("scripts", re.findall(r'src="([^"]+\.js[^"]*)"', t))
+print("apis", sorted(set(re.findall(r'["\'](/rwd/[^"\']+|/zh/ETFortune/[^"\']+|https?://[^"\']*api[^"\']*)["\']', t)))[:40])
+txt = strip(t)
+i = txt.find("成分")
+show(txt[max(0, i - 500):i + 1500], 2000)
