@@ -1,14 +1,20 @@
-import urllib.request, re, json
+import urllib.request, urllib.parse, re, json, html
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 def get(u):
-    try:
-        r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept": "application/json"}), timeout=30)
-        return r.read().decode("utf-8", "ignore")
-    except Exception as e:
-        return "ERR %s" % e
-for js in ["/_nuxt/b892674.js", "/_nuxt/fe72b44.js", "/_nuxt/1716521.js", "/_nuxt/c9c1c69.js"]:
-    s = get("https://taiwanindex.com.tw" + js)
-    for m in re.findall(r'.{150}\$axios\.\$get\(.{150}', s)[:30]:
-        print(js, "AX", m)
-    for m in re.findall(r'.{100}(?:headers\.common|Accept-Language|lang=|locale=).{100}', s)[:6]:
-        print(js, "HD", m)
+    r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA, "Accept": "application/json", "TI-Language": "zh"}), timeout=30)
+    return json.loads(r.read().decode("utf-8", "ignore"))
+j = get("https://backend.taiwanindex.com.tw/api/media_event/news?page=1&per_page=30")
+print(j.get("meta"))
+for d in j["data"]:
+    print(d["id"], d.get("publish_time"), d["title"])
+ids = [d["id"] for d in j["data"] if "審核" in d["title"]][:2]
+for i in ids:
+    d = get(f"https://backend.taiwanindex.com.tw/api/media_event/news/{i}")
+    print("KEYS", list(d.keys()))
+    desc = d.get("description", "")
+    print("TABLES", desc.count("<table"), "LINKS", re.findall(r'href="([^"]+)"', desc)[:10])
+    t = html.unescape(re.sub(r"<[^>]+>", " | ", desc))
+    print(re.sub(r"(\s*\|\s*)+", " | ", t)[:5000])
+    for k, v in d.items():
+        if k not in ("description", "json_ld"):
+            print("  ", k, str(v)[:300])
