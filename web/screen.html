@@ -220,6 +220,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 const YESNO = [[1, '是'], [0, '否']];
 const CROSS = [[1, '黃金交叉（近 3 日）'], [-1, '死亡交叉（近 3 日）']];
 const FIELDS = [
+  { g: 'ETF 換股', k: 'etf_in', label: '即將 / 剛被 ETF 納入（檔數）', type: 'num', unit: '檔', def: 1, hint: '指數定期審核公告要把這檔股票加進去，ETF 即將（或 5 天內剛）買進。0050、0056、00919、00927 等' },
+  { g: 'ETF 換股', k: 'etf_out', label: '即將 / 剛被 ETF 刪除（檔數）', type: 'num', unit: '檔', def: 1, hint: '指數審核要把這檔股票刪掉，ETF 即將（或 5 天內剛）賣出' },
+  { g: 'ETF 換股', k: 'etf_net', label: 'ETF 實際買賣超（近 5 日）', type: 'num', unit: '張', def: 500, hint: '比對 ETF 每日持股，扣掉申購贖回後，所有 ETF 合計加碼（正）或減碼（負）的張數' },
   { g: '社群熱度', k: 'ptt_posts', label: 'PTT 討論文章數（近 3 天）', type: 'num', unit: '篇', def: 3, hint: 'PTT 股票版標題提到這檔股票的文章數，越多代表散戶越關注' },
   { g: '社群熱度', k: 'ptt_push', label: 'PTT 推文數（近 3 天）', type: 'num', unit: '則', def: 50, hint: '相關文章的推文數合計，代表討論熱烈程度' },
   { g: '綜合評分', k: 's_total', label: '總分', type: 'num', unit: '分', def: 75, hint: '技術、籌碼、基本面、風險四項分數的平均（0～100）' },
@@ -332,6 +335,10 @@ const F = Object.fromEntries(FIELDS.map(f => [f.k, f]));
 
 // ---------- 一鍵策略 ----------
 const PRESETS = [
+  { grp: 'ETF', name: 'ETF 即將納入', desc: '指數審核公告要加入，ETF 即將（或剛）買進', sort: 'etf_in', c: [{ k: 'etf_in', op: 'ge', a: 1 }] },
+  { grp: 'ETF', name: 'ETF 即將刪除', desc: '指數審核公告要剔除，ETF 即將（或剛）賣出', sort: 'etf_out', c: [{ k: 'etf_out', op: 'ge', a: 1 }] },
+  { grp: 'ETF', name: 'ETF 實際加碼', desc: '近 5 日 ETF 持股合計增加 500 張以上（已扣掉申購贖回）', sort: 'etf_net', c: [{ k: 'etf_net', op: 'ge', a: 500 }] },
+  { grp: 'ETF', name: 'ETF 實際減碼', desc: '近 5 日 ETF 持股合計減少 500 張以上', sort: 'etf_net', dir: 1, c: [{ k: 'etf_net', op: 'le', a: -500 }] },
   { grp: '社群', name: '討論最熱', desc: 'PTT 股票版近 3 天有 3 篇以上文章提到', sort: 'ptt_posts', c: [{ k: 'ptt_posts', op: 'ge', a: 3 }] },
   { grp: '社群', name: '熱門＋法人買', desc: '有人討論（2 篇以上），而且三大法人今天買超', sort: 'ptt_posts',
     c: [{ k: 'ptt_posts', op: 'ge', a: 2 }, { k: 'i_net', op: 'ge', a: 1 }] },
@@ -432,6 +439,8 @@ const CATS = [
     items: ['破底', '持續破底', 'RSI 超賣'] },
   { id: 'chip', name: '💰 籌碼', desc: '跟著法人、大戶的腳步，看誰在買。',
     items: ['投信連買', '外資連買', '法人大買', '外資買超權值股', '籌碼安定', '大戶增加', '軋空候選', '營收成長＋投信買'] },
+  { id: 'etf', name: '🔄 ETF 換股', desc: 'ETF 追蹤的指數換股時，被動式 ETF 一定要買進 / 賣出。詳細名單看首頁的「ETF 換股雷達」。',
+    items: ['ETF 即將納入', 'ETF 即將刪除', 'ETF 實際加碼', 'ETF 實際減碼'] },
   { id: 'fund', name: '🏦 基本面・存股', desc: '公司賺錢、成長、便宜或配息好，適合中長期。',
     items: ['營收創新高', '營收連續成長', '高殖利率', '低本益比', '高 ROE', '股價低於淨值', '存股好選擇', '體質最好'] },
   { id: 'social', name: '💬 社群熱門', desc: 'PTT 股票版的討論熱度。熱度高常是已經漲（跌）很多之後，適合了解市場焦點，搭配籌碼一起看。',
@@ -447,13 +456,13 @@ const GROUP_MAP = {
   '綜合評分': '評分與強弱', '相對強度': '評分與強弱', '價格': '價格與漲跌', '新高 / 破底': '新高與破底',
   '型態': 'K 線型態與突破', '均線': '均線', 'MACD': 'MACD・KD・RSI', 'KDJ / RSI': 'MACD・KD・RSI',
   '成交量': '成交量', '法人籌碼': '三大法人', '信用 / 大戶': '融資券與大戶', '營收': '月營收',
-  '財報 / 評價': '財報與評價', '社群熱度': '社群熱度', '股本 / 市值': '股本與風險', '風險 / 地雷': '股本與風險', '其他': '市場・產業・警示',
+  '財報 / 評價': '財報與評價', '社群熱度': '社群熱度', 'ETF 換股': 'ETF 換股', '股本 / 市值': '股本與風險', '風險 / 地雷': '股本與風險', '其他': '市場・產業・警示',
 };
 const GROUP_ORDER = ['評分與強弱', '價格與漲跌', '新高與破底', 'K 線型態與突破', '均線', 'MACD・KD・RSI', '成交量',
-  '三大法人', '融資券與大戶', '社群熱度', '月營收', '財報與評價', '股本與風險', '市場・產業・警示'];
+  '三大法人', 'ETF 換股', '融資券與大戶', '社群熱度', '月營收', '財報與評價', '股本與風險', '市場・產業・警示'];
 const groupOf = (f) => GROUP_MAP[f.g] || f.g;
 
-const SORTS = [['s_total', '總分'], ['ptt_posts', 'PTT 討論數'], ['s_tech', '技術分'], ['s_chip', '籌碼分'], ['s_fund', '基本面分'], ['rs', 'RS 排名'], ['rel3m', '贏大盤'], ['magic', '神奇公式'], ['peg', 'PEG'], ['debt', '負債比'], ['chg', '今日漲跌'], ['ret5', '5 日漲跌'], ['ret20', '20 日漲跌'], ['vol', '成交量'], ['vr', '量比'],
+const SORTS = [['s_total', '總分'], ['ptt_posts', 'PTT 討論數'], ['etf_in', 'ETF 納入數'], ['etf_net', 'ETF 買賣超'], ['s_tech', '技術分'], ['s_chip', '籌碼分'], ['s_fund', '基本面分'], ['rs', 'RS 排名'], ['rel3m', '贏大盤'], ['magic', '神奇公式'], ['peg', 'PEG'], ['debt', '負債比'], ['chg', '今日漲跌'], ['ret5', '5 日漲跌'], ['ret20', '20 日漲跌'], ['vol', '成交量'], ['vr', '量比'],
   ['amt', '成交金額'], ['cap', '股本'], ['mcap', '市值'], ['f_net', '外資買超'], ['t_net', '投信買超'], ['i_net', '法人合計'],
   ['f_streak', '外資連買天數'], ['t_streak', '投信連買天數'], ['i_ratio', '法人佔比'], ['mg_chg', '融資增減'], ['ss_ratio', '券資比'],
   ['chg1000', '大戶增減'], ['rev_yoy', '營收年增率'], ['rev_yoy_streak', '營收連續成長'], ['pe', '本益比'], ['yield', '殖利率'],

@@ -20,11 +20,13 @@
 | `stocks.txt` | 預設自選股（第一次打開網站時首頁顯示的股票） |
 | `tw_stock_report.py` | 抓清單、下載股價、計算指標、產生資料的 Python 程式 |
 | `fundamentals.py` | 籌碼面、基本面資料（三大法人、融資融券、月營收、財報、本益比、大戶持股） |
-| `state/` | 每天累積的資料（重大訊息、月營收、大戶持股），由 GitHub 自動更新 |
+| `etf.py` | ETF 換股雷達：臺灣指數公司 / 證交所的成分股審核公告、ETF 每日持股比對 |
+| `state/` | 每天累積的資料（重大訊息、月營收、大戶持股、ETF 公告與持股），由 GitHub 自動更新 |
 | `web/index.html` | 首頁：搜尋與自選股 |
 | `web/report.html` | 個股報告頁 |
 | `web/screen.html` | 智慧選股頁 |
 | `web/backtest.html` | 回測實驗室 |
+| `web/etf.html` | ETF 換股雷達 |
 | `web/kchart.js` | 看盤 K 線圖（使用 TradingView Lightweight Charts™） |
 | `requirements.txt` | 程式需要的套件 |
 | `.github/workflows/update.yml` | 告訴 GitHub 什麼時候自動執行 |

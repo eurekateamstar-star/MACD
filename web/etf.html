@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
+<title>ETF 換股雷達｜台股學習站</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e4e2db; --soft: #efeee8;
+    --up: #d1342c; --down: #1a8a4a; --warn: #c27c0e; --accent: #2f6fd6;
+    --up-bg: #fbeceb; --down-bg: #e7f4ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413; --panel: #1e1e1c; --ink: #ecebe6; --muted: #9c9a92; --line: #2e2d2a; --soft: #2a2926;
+      --up: #f0574e; --down: #3cbf72; --warn: #e8a53a; --accent: #5b92ec;
+      --up-bg: #3a2120; --down-bg: #1b3325;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5;
+         font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  .back { color: var(--muted); text-decoration: none; font-size: 14px; }
+  h1 { font-size: 22px; margin: 6px 0 0; }
+  .meta { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+  details.intro { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+  details.intro summary { font-weight: 600; font-size: 14px; cursor: pointer; }
+  details.intro p, details.intro li { font-size: 14px; color: var(--ink); margin: 6px 0; }
+  details.intro ul { padding-left: 20px; margin: 6px 0; }
+  .tabs { display: flex; gap: 5px; overflow-x: auto; margin: 4px 0 10px; scrollbar-width: none; position: sticky; top: 0;
+          background: var(--bg); padding: 6px 0; z-index: 5; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: inherit;
+                 font-size: 14px; padding: 6px 12px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
+  .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+  .tabs small { margin-left: 4px; opacity: .8; }
+  .filter { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line);
+            border-radius: 10px; padding: 0 10px; margin-bottom: 10px; }
+  .filter input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; padding: 10px 0; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 4px 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .card.hot { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+  .etfs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .etf { font-weight: 700; font-size: 16px; color: inherit; text-decoration: none; }
+  .etf small { font-weight: 500; color: var(--muted); font-size: 13px; margin-left: 4px; }
+  .pill { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .pill.up { background: var(--warn); color: #fff; } .pill.now { background: var(--up); color: #fff; }
+  .idx { color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+  .grp { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
+  .grp > b { flex: none; font-size: 13px; padding: 2px 0; width: 54px; }
+  .grp.add > b { color: var(--up); } .grp.del > b { color: var(--down); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; gap: 5px; align-items: baseline; text-decoration: none; color: inherit; font-size: 14px;
+          border-radius: 8px; padding: 2px 8px; border: 1px solid var(--line); background: var(--bg); }
+  .grp.add .chip { background: var(--up-bg); border-color: transparent; }
+  .grp.del .chip { background: var(--down-bg); border-color: transparent; }
+  .chip small { color: var(--muted); font-size: 11px; }
+  .chip .u { color: var(--up); font-size: 12px; } .chip .d { color: var(--down); font-size: 12px; }
+  .none { color: var(--muted); font-size: 13px; padding: 2px 0; }
+  .foot { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .foot a { color: var(--accent); text-decoration: none; }
+  .day { font-weight: 700; font-size: 14px; color: var(--muted); margin: 14px 4px 6px; }
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .mv { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 10px 14px; border-top: 1px solid var(--line);
+        color: inherit; text-decoration: none; align-items: center; }
+  .mv:first-child { border-top: none; }
+  .mv b { font-size: 15px; } .mv .s { color: var(--muted); font-size: 12px; }
+  .mv .q { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .mv .q small { display: block; font-weight: 500; font-size: 12px; }
+  .u { color: var(--up); } .d { color: var(--down); }
+  .seg { display: flex; gap: 5px; flex-wrap: wrap; margin: 0 0 8px; }
+  .seg label { font-size: 13px; border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 3px 10px; cursor: pointer; }
+  .seg input { margin: 0 4px 0 0; vertical-align: -2px; }
+  .empty { padding: 20px 16px; color: var(--muted); font-size: 14px; text-align: center; background: var(--panel);
+           border: 1px solid var(--line); border-radius: 12px; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">‹ 首頁</a>
+  <h1>🔄 ETF 換股雷達</h1>
+  <div class="meta" id="meta">載入中…</div>
+
+  <details class="intro">
+    <summary>這是什麼？為什麼要看？</summary>
+    <p>0050、0056、00878、00919、00927 這類「被動式 ETF」是照著某個指數買股票。指數每季或每半年重新審核成分股，ETF 就得<b>買進新加入的股票、賣掉被刪除的股票</b>。</p>
+    <ul>
+      <li>大型 ETF 規模好幾百億，換股時常在<b>尾盤（收盤前最後 5 分鐘的集合競價）</b>一次大量成交，例如華邦電 2026/12/17 尾盤爆出 2.7 萬張，就是 00927 換股。</li>
+      <li>公告到生效通常只有 <b>1～10 天</b>，股價常在公告後就先反應，生效後買盤消失也可能回跌，不要以為「ETF 要買」就一定會漲。</li>
+      <li>有些指數有「過渡期」，買賣會分好幾天完成。</li>
+    </ul>
+    <p>本頁資料：<b>審核公告</b>來自臺灣指數公司（含證交所與富時合編的臺灣 50、高股息等指數）；<b>實際買賣</b>是每天比對各 ETF 的全部持股股數（MoneyDJ），扣掉申購贖回造成的增減後，找出真正加碼、減碼、新增、刪除的股票。MSCI 指數（例如 00878）和主動式 ETF 沒有事前公告，只能從「實際買賣」看到。</p>
+  </details>
+
+  <div class="tabs" id="tabs">
+    <button data-t="up" class="on">即將調整<small id="n-up"></small></button>
+    <button data-t="done">近期公告<small id="n-done"></small></button>
+    <button data-t="mv">ETF 實際買賣<small id="n-mv"></small></button>
+  </div>
+  <label class="filter">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" autocomplete="off" placeholder="篩選 ETF 或股票，例如 00919、華邦電">
+  </label>
+  <p class="hint" id="hint"></p>
+  <div class="seg" id="mvseg" hidden>
+    <label><input type="checkbox" value="add" checked>新增</label>
+    <label><input type="checkbox" value="del" checked>全部賣出</label>
+    <label><input type="checkbox" value="inc" checked>加碼</label>
+    <label><input type="checkbox" value="dec" checked>減碼</label>
+    <label><input type="checkbox" id="bigonly">只看 500 張以上</label>
+  </div>
+  <div id="out"></div>
+  <footer id="foot">資料來源：臺灣指數公司、證交所、MoneyDJ ・ 日期為本站估算，實際以官方與投信公告為準 ・ 僅供學習參考，不構成投資建議</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const md = (d) => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
+const WD = '日一二三四五六';
+const mdw = (d) => d ? `${md(d)}（${WD[new Date(d + 'T00:00:00+08:00').getDay()]}）` : '';
+let E = null, PX = {}, TAB = 'up';
+
+function days(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
+function chip(c, n) {
+  const p = PX[c];
+  const chg = p ? `<span class="${p[4] > 0 ? 'u' : p[4] < 0 ? 'd' : ''}">${p[4] > 0 ? '▲' : p[4] < 0 ? '▼' : ''}${Math.abs(p[4]).toFixed(1)}%</span>` : '';
+  return `<a class="chip" href="report.html?code=${encodeURIComponent(c)}">${esc(n)}<small>${esc(c)}</small>${chg}</a>`;
+}
+function status(it) {
+  const T = E.today;
+  if (!it.trade) return '<span class="pill">日期未定</span>';
+  const span = it.trade_end && it.trade_end !== it.trade ? `${md(it.trade)}～${md(it.trade_end)}` : mdw(it.trade);
+  if (it.st === 'up') {
+    const n = days(T, it.trade);
+    return `<span class="pill up">預估 ${span} 收盤調整・還有 ${n} 天</span>`;
+  }
+  if (it.st === 'now') return `<span class="pill now">調整中：${span}${it.trans ? `（過渡期 ${it.trans} 天）` : ''}</span>`;
+  return `<span class="pill">已調整 ${span}</span>`;
+}
+function itemCard(n, it) {
+  const etfs = it.etfs.map(([c, name]) => c
+    ? `<a class="etf" href="report.html?code=${encodeURIComponent(c)}">${esc(c)}<small>${esc(name)}</small></a>`
+    : `<span class="etf">${esc(name)}</span>`).join('') || `<span class="etf">${esc(it.index)}</span>`;
+  const grp = (k, label, arr) => `<div class="grp ${k}"><b>${label}<br>${arr.length} 檔</b><div class="chips">${
+    arr.length ? arr.map(([c, nm]) => chip(c, nm)).join('') : '<span class="none">無</span>'}</div></div>`;
+  return `<div class="card ${it.st !== 'done' ? 'hot' : ''}">
+    <div class="etfs">${etfs}${status(it)}</div>
+    <div class="idx">${esc(it.index)}${it.trans && it.st === 'done' ? `・過渡期 ${it.trans} 個交易日` : ''}</div>
+    ${grp('add', '納入', it.add)}${grp('del', '刪除', it.del)}
+    <div class="foot"><span>公告 ${md(n.pub)}</span><span>生效 ${mdw(it.eff)}</span>
+      <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">官方公告 ›</a>
+      ${it.pdf ? `<a href="${esc(it.pdf)}" target="_blank" rel="noopener noreferrer">技術通知 PDF ›</a>` : ''}</div></div>`;
+}
+function match(q, ...parts) {
+  if (!q) return true;
+  const Q = q.toUpperCase();
+  return parts.flat(3).some(x => String(x ?? '').toUpperCase().includes(Q));
+}
+function itemsOf(pred) {
+  const out = [];
+  for (const n of E.notices) for (const it of n.items) if (pred(it)) out.push([n, it]);
+  return out;
+}
+const KIND = { add: ['新增', 'u'], del: ['全部賣出', 'd'], inc: ['加碼', 'u'], dec: ['減碼', 'd'] };
+const HINTS = {
+  up: '已公告、還沒調整完的指數。日期是本站依公告估算的「ETF 買賣日」（生效日前一個交易日收盤；若公告時已收盤，則為生效日當天）。',
+  done: '最近 45 天公告、已經調整完的指數成分股變動。',
+  mv: '比對 ETF 前後兩天的全部持股股數，扣掉申購贖回後的實際加減碼（單位：張）。主動式 ETF 天天都會調整，被動式 ETF 通常只在換股日出現。',
+};
+function render() {
+  const q = $('q').value.trim();
+  $('hint').textContent = HINTS[TAB];
+  $('mvseg').hidden = TAB !== 'mv';
+  if (TAB === 'mv') return renderMoves(q);
+  const list = itemsOf(it => (TAB === 'up' ? it.st !== 'done' : it.st === 'done'))
+    .filter(([n, it]) => match(q, it.etfs, it.index, it.add, it.del));
+  if (TAB === 'up') list.sort((a, b) => (a[1].trade || '').localeCompare(b[1].trade || ''));
+  // 沒有增刪的指數排後面
+  list.sort((a, b) => (b[1].add.length + b[1].del.length > 0) - (a[1].add.length + a[1].del.length > 0));
+  $('out').innerHTML = list.length ? list.map(([n, it]) => itemCard(n, it)).join('')
+    : `<div class="empty">${TAB === 'up' ? '目前沒有即將調整的 ETF 成分股公告' : '沒有符合的公告'}</div>`;
+}
+function renderMoves(q) {
+  const kinds = new Set([...document.querySelectorAll('#mvseg input[value]')].filter(x => x.checked).map(x => x.value));
+  const big = $('bigonly').checked;
+  const list = E.moves.filter(m => kinds.has(m.k) && (!big || Math.abs(m.lots) >= 500) && match(q, m.etf, m.en, m.c, m.n));
+  if (!list.length) {
+    $('out').innerHTML = `<div class="empty">${E.moves.length ? '沒有符合的資料' : '持股比對從開始收集後的第二個交易日起才會有資料，請明天再來看。'}</div>`;
+    return;
+  }
+  const byDay = {};
+  list.forEach(m => (byDay[m.d] = byDay[m.d] || []).push(m));
+  $('out').innerHTML = Object.keys(byDay).sort().reverse().map(d => `<div class="day">${mdw(d)}</div><div class="list">${
+    byDay[d].map(m => {
+      const [lbl, cls] = KIND[m.k];
+      return `<a class="mv" href="report.html?code=${encodeURIComponent(m.c)}"><div><b>${esc(m.n)}</b> <span class="s">${esc(m.c)}</span>
+        <div class="s">${esc(m.etf)} ${esc(m.en)}</div></div>
+        <div class="q ${cls}">${m.lots > 0 ? '+' : ''}${m.lots.toLocaleString()} 張<small>${lbl}</small></div></a>`;
+    }).join('')}</div>`).join('');
+}
+function selectTab(t) {
+  TAB = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  try { sessionStorage.setItem('etftab', t); } catch (e) {}
+  render();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => selectTab(b.dataset.t)));
+$('q').addEventListener('input', render);
+document.querySelectorAll('#mvseg input').forEach(x => x.addEventListener('change', render));
+
+const qs = new URLSearchParams(location.search);
+Promise.all([
+  fetch('etf.json', { cache: 'no-cache' }).then(r => r.json()),
+  fetch('list.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => ({ stocks: [] })),
+]).then(([e, list]) => {
+  E = e;
+  (list.stocks || []).forEach(s => PX[s[0]] = s);
+  const nUp = itemsOf(it => it.st !== 'done').length, nDone = itemsOf(it => it.st === 'done').length;
+  $('n-up').textContent = nUp; $('n-done').textContent = nDone; $('n-mv').textContent = E.moves.length;
+  $('meta').textContent = `更新時間 ${E.updated || ''} ・ 追蹤 ${E.tracked.length} 檔台股 ETF 的每日持股`;
+  if (qs.get('q')) $('q').value = qs.get('q');
+  let t = qs.get('tab');
+  try { t = t || sessionStorage.getItem('etftab'); } catch (err) {}
+  selectTab(['up', 'done', 'mv'].includes(t) ? t : (nUp ? 'up' : 'done'));
+}).catch(() => { $('meta').textContent = '資料載入失敗，請稍後重新整理'; });
+</script>
+</body>
+</html>

@@ -59,6 +59,16 @@
   .alert.lv-disposed { background: var(--danger-bg); border-color: var(--up); }
   .alert.lv-candidate, .alert.lv-attention { background: var(--warn-bg); border-color: var(--warn); }
   .alert.lv-recent { background: var(--panel); border-color: var(--line); }
+  .alert.lv-etf { background: var(--panel); border-color: var(--line); }
+  .lv-etf .alert-head { font-size: 16px; }
+  .lv-etf .ev { font-size: 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .lv-etf .ev:first-of-type { border-top: none; padding-top: 0; }
+  .lv-etf .ev .when { color: var(--muted); font-size: 12px; display: block; }
+  .lv-etf .k-add { color: var(--up); font-weight: 700; } .lv-etf .k-del { color: var(--down); font-weight: 700; }
+  .lv-etf a { color: var(--ma20, #2f6fd6); text-decoration: none; }
+  .lv-etf table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+  .lv-etf td { padding: 3px 0; border-top: 1px solid var(--line); }
+  .lv-etf td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .alert-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
   .lv-disposed .alert-head { color: var(--up); }
   .lv-candidate .alert-head, .lv-attention .alert-head { color: var(--warn); }
@@ -221,6 +231,7 @@
       <a href="#sec-chip">籌碼</a><a href="#sec-fund">基本面</a><a href="#sec-media">新聞・討論</a><a href="#sec-company">股東會・公告</a><a href="#sec-learn">名詞小教室</a>
     </nav>
     <div id="alert" class="alert" hidden></div>
+    <div id="etfbox" class="alert lv-etf" hidden></div>
     <section id="score-sec" hidden>
       <h2>綜合評分</h2>
       <p class="hint">把技術、籌碼、基本面、風險各打 0～100 分（風險分數越高越安全），總分是四項平均。</p>
@@ -451,6 +462,7 @@ function show(R) {
   $('foot').textContent = `更新時間 ${R.updated}（台北時間）・ 資料來源 Yahoo Finance、證交所、櫃買中心、公開資訊觀測站 ・ 僅供學習參考，不構成投資建議`;
 
   showAlert(R.alert);
+  showEtf(R);
   showCards(R.cards);
   showMeetings(R.meetings || []);
   showNews(R.news || []);
@@ -512,6 +524,45 @@ function showAlert(A) {
   }
   box.className = 'alert lv-' + A.level;
   box.innerHTML = `<div class="alert-head">${head}</div>${body}`;
+  box.hidden = false;
+}
+
+// ---------- ETF 換股 ----------
+function showEtf(R) {
+  const X = R.etf, box = $('etfbox');
+  if (!X) return;
+  const T = todayISO;
+  const span = (e) => e.trade ? (e.trade_end && e.trade_end !== e.trade ? `${md(e.trade)}～${md(e.trade_end)}` : md(e.trade)) : '';
+  const when = (e) => e.st === 'up' ? `預估 ${span(e)} 收盤調整（還有 ${daysUntil(e.trade)} 天）`
+    : e.st === 'now' ? `調整中 ${span(e)}` : `已於 ${span(e)} 調整`;
+  const KIND = { add: ['新增', 'u'], del: ['全部賣出', 'd'], inc: ['加碼', 'u'], dec: ['減碼', 'd'] };
+  const mvTable = (rows, nameKey) => rows.length ? `<table>${rows.slice(0, 12).map(m =>
+    `<tr><td>${md(m.d)}</td><td>${nameKey === 'etf' ? `<a href="report.html?code=${encodeURIComponent(m.etf)}">${esc(m.etf)} ${esc(m.en)}</a>`
+      : `<a href="report.html?code=${encodeURIComponent(m.c)}">${esc(m.n)} ${esc(m.c)}</a>`}</td><td>${KIND[m.k][0]}</td>
+      <td class="${m.lots > 0 ? 'up' : 'down'}">${m.lots > 0 ? '+' : ''}${m.lots.toLocaleString()} 張</td></tr>`).join('')}</table>` : '';
+  let head, body = '';
+  if (X.self) {   // 這是一檔 ETF：顯示它自己的換股
+    const S = X.self;
+    if (!S.ev.length && !S.mv.length) return;
+    head = '🔄 這檔 ETF 的換股';
+    body += S.ev.slice(0, 3).map(e => `<div class="ev"><span class="when">公告 ${md(e.pub)}・${when(e)}${e.trans ? `・過渡期 ${e.trans} 天` : ''}</span>
+      <span class="k-add">納入</span> ${e.add.length ? e.add.map(([c, n]) => `<a href="report.html?code=${encodeURIComponent(c)}">${esc(n)}</a>`).join('、') : '無'}<br>
+      <span class="k-del">刪除</span> ${e.del.length ? e.del.map(([c, n]) => `<a href="report.html?code=${encodeURIComponent(c)}">${esc(n)}</a>`).join('、') : '無'}</div>`).join('');
+    if (S.mv.length) body += `<div class="ev"><span class="when">實際持股變動（扣掉申購贖回後，近 10 日）</span>${mvTable(S.mv, 'stock')}</div>`;
+  } else {
+    if (!X.ev.length && !X.mv.length) return;
+    const live = X.ev.filter(e => e.st !== 'done');
+    head = live.length ? (live.some(e => e.k === 'add') ? '🔄 即將被 ETF 納入' : '🔄 即將被 ETF 刪除') : '🔄 近期 ETF 換股';
+    body += X.ev.slice(0, 6).map(e => {
+      const etfs = e.etfs.map(([c, n]) => c ? `<a href="report.html?code=${encodeURIComponent(c)}">${esc(c)} ${esc(n)}</a>` : esc(n)).join('、') || esc(e.index);
+      return `<div class="ev"><span class="when">公告 ${md(e.pub)}・${when(e)}${e.trans ? `・過渡期 ${e.trans} 天` : ''}</span>
+        <span class="${e.k === 'add' ? 'k-add' : 'k-del'}">${e.k === 'add' ? '被納入' : '被刪除'}</span> ${etfs}
+        <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" style="font-size:12px">公告 ›</a></div>`;
+    }).join('');
+    if (X.mv.length) body += `<div class="ev"><span class="when">ETF 實際買賣（扣掉申購贖回後，近 10 日）</span>${mvTable(X.mv, 'etf')}</div>`;
+    body += '<p class="hint" style="margin:8px 0 0">被動式 ETF 常在調整日的尾盤集中買賣，公告後股價常先反應、調整完買盤就消失，不代表會一直漲（跌）。</p>';
+  }
+  box.innerHTML = `<div class="alert-head">${head}<a href="etf.html" style="margin-left:auto;font-size:13px;font-weight:500">ETF 換股雷達 ›</a></div>${body}`;
   box.hidden = false;
 }
 

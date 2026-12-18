@@ -42,6 +42,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import yfinance as yf
 
+import etf
 import fundamentals
 
 HERE = Path(__file__).resolve().parent
@@ -482,6 +483,8 @@ EXTRA_COLS = [
     "s_tech", "s_chip", "s_fund", "s_risk", "s_total", "magic",
     # 社群熱度
     "ptt_posts", "ptt_push",
+    # ETF 換股
+    "etf_in", "etf_out", "etf_net",
 ]
 SCREEN_COLS = BASE_COLS + EXTRA_COLS
 
@@ -773,6 +776,8 @@ def screen_row(code, name, market, df, flag, profile, s, extra):
     d["magic"] = None          # 神奇公式排名：所有股票算完後再填
     pt = extra.get("ptt") or {}
     d["ptt_posts"], d["ptt_push"] = pt.get("posts", 0), pt.get("push", 0)
+    ef = extra.get("etf") or {}
+    d["etf_in"], d["etf_out"], d["etf_net"] = ef.get("in", 0), ef.get("out", 0), ef.get("net", 0)
     d["_reasons"] = reasons
     return d
 
@@ -821,6 +826,7 @@ def build_record(code, name, ticker, df, period, info=None, stats=None):
         "media_checked": bool(info.get("media_checked")),
         "ix": bool(info.get("ix")),
         "ptt": info.get("ptt"),
+        "etf": info.get("etf"),
     }
     # 搜尋清單用的摘要：[代號, 名稱, 市場, 收盤, 漲跌%, 趨勢, 趨勢色, 警示]
     # 警示：d = 處置中、c = 可能處置、a = 今日注意
@@ -1293,7 +1299,7 @@ def main():
     (SITE / "data").mkdir(parents=True)
     (SITE / "px").mkdir(parents=True)
     (SITE / "ix").mkdir(parents=True)
-    for f in ("index.html", "report.html", "screen.html", "backtest.html", "kchart.js"):
+    for f in ("index.html", "report.html", "screen.html", "backtest.html", "etf.html", "kchart.js"):
         shutil.copy(WEB / f, SITE / f)
 
     # 交易日曆：用資料最完整的那一檔的日期
@@ -1309,6 +1315,14 @@ def main():
     financials = fundamentals.fetch_financials()
     holders = fundamentals.fetch_holders(STATE)
     risk = fundamentals.fetch_risk(tdays[-1] if tdays else "")
+    try:
+        etf_site, etf_stock, etf_self, etf_summary = etf.build(
+            STATE, set(universe), {c: (n or c) for c, (n, _) in universe.items()}, today)
+    except Exception as e:   # ETF 資料失敗不影響其他功能
+        print(f"ETF 換股資料失敗：{e}")
+        etf_site, etf_stock, etf_self, etf_summary = {"today": today, "notices": [], "moves": [], "tracked": []}, {}, {}, "ETF 資料失敗"
+    etf_site["updated"] = now_tw()
+    (SITE / "etf.json").write_text(json.dumps(etf_site, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("計算相對強度與產業強弱…")
     code_ticker = {}
     for code, (_, suffix) in universe.items():
@@ -1351,10 +1365,13 @@ def main():
             "news": news.get(code, [])[:15],
             "media": media.get(code), "media_checked": code in news_codes, "ptt": ptt.get(code),
             "ix": ticker in m5 or ticker in m1,
+            "etf": ({k: v for k, v in etf_stock[code].items() if k in ("ev", "mv")} if code in etf_stock else None)
+                   if not code.startswith("00") else ({"self": etf_self[code]} if code in etf_self else None),
             "profile": profiles.get(code, {}),
             "extra": {"inst": inst.get(code), "margin": margin.get(code), "val": valuation.get(code),
                       "rev": revenue.get(code), "fin": financials.get(code), "holders": holders.get(code),
-                      "risk": risk.get(code), "rs": rs_map.get(code), "ptt": ptt.get(code)},
+                      "risk": risk.get(code), "rs": rs_map.get(code), "ptt": ptt.get(code),
+                      "etf": etf_stock.get(code)},
         }
         try:
             record, summary, last_date, srow = build_record(code, name or code, ticker, prices[ticker], args.period, info, stats)
@@ -1422,7 +1439,7 @@ def main():
            f"地雷股 {sum(1 for r in screen_rows if r[SCREEN_COLS.index('mine')] == 1)}、"
            f"負債比 {sum(1 for r in screen_rows if r[SCREEN_COLS.index('debt')] is not None)}、"
            f"當沖 {sum(1 for r in screen_rows if r[SCREEN_COLS.index('dt_ratio')] is not None)}、"
-           f"分鐘K {len(m5)} 檔、新聞 {len(media)} 檔、PTT 熱門 {len(ptt)} 檔、神奇公式 {n_magic}、總分≥80 {sum(1 for r in screen_rows if (r[SCREEN_COLS.index('s_total')] or 0) >= 80)} 檔")
+           f"{etf_summary}｜分鐘K {len(m5)} 檔、新聞 {len(media)} 檔、PTT 熱門 {len(ptt)} 檔、神奇公式 {n_magic}、總分≥80 {sum(1 for r in screen_rows if (r[SCREEN_COLS.index('s_total')] or 0) >= 80)} 檔")
     if failed:
         print("沒有資料的代號（多半是新上市或暫停交易）：" + "、".join(failed[:50])
               + (" …" if len(failed) > 50 else ""))

@@ -121,6 +121,11 @@
       <div><b>回測實驗室</b><span>測試買賣規則過去兩年會賺還是賠</span></div>
       <span class="go">›</span>
     </a>
+    <a class="screen-link" href="etf.html">
+      <span class="ico" style="background:var(--up)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13l-3-3"/><path d="M20 17H7l3 3"/></svg></span>
+      <div><b>ETF 換股雷達</b><span id="etfsub">0050、0056、00919、00927…即將納入 / 刪除哪些股票</span></div>
+      <span class="go">›</span>
+    </a>
     <div class="tabs" id="tabs">
       <button data-tab="watch" class="on">我的自選</button>
       <button data-tab="d">處置中<small id="n-d"></small></button>
@@ -245,6 +250,11 @@ fetch('list.json', { cache: 'no-cache' }).then(r => r.json()).then(data => {
   for (const f of ['d', 'c', 'a']) { const n = STOCKS.filter(s => s[7] === f).length; $('n-' + f).textContent = n; $('t-' + f).textContent = n; }
   renderWatch();
   if ($('q').value) search($('q').value);
+  fetch('etf.json', { cache: 'no-cache' }).then(r => r.json()).then(e => {
+    const items = e.notices.flatMap(n => n.items).filter(it => it.st !== 'done' && (it.add.length || it.del.length));
+    if (items.length) $('etfsub').textContent = `${items.length} 檔指數即將 / 正在換股：` +
+      [...new Set(items.flatMap(it => it.etfs.map(x => x[0] || x[1])))].slice(0, 6).join('、');
+  }).catch(() => {});
 }).catch(() => {
   $('meta').textContent = '資料載入失敗，請稍後重新整理';
 });
