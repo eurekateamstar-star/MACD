@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 45     # 全部台股約 2000 檔，通常 5～15 分鐘
+    timeout-minutes: 55     # 全部台股約 2000 檔，通常 20～30 分鐘
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -42,7 +42,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: 產生報告
-        run: python tw_stock_report.py --no-open
+        run: python -u tw_stock_report.py --no-open
 
       - name: 保存累積的資料
         run: |

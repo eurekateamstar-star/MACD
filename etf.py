@@ -181,7 +181,10 @@ def fetch_notices(state_dir: Path, valid: set, days: int = 75) -> list:
         print(f"  臺灣指數公司公告取得失敗：{e}")
         lst = []
     new = fail = 0
+    t0 = time.time()
     for item in lst:
+        if time.time() - t0 > 180:   # 第一次要補抓很多 PDF，剩下的下次再補
+            break
         pub = (item.get("publish_time") or "")[:10].replace("/", "-")
         if "審核" not in (item.get("title") or "") or pub < since or str(item["id"]) in cache:
             continue
@@ -197,7 +200,7 @@ def fetch_notices(state_dir: Path, valid: set, days: int = 75) -> list:
     keep_since = (date.today() - timedelta(days=150)).isoformat()
     cache = {k: v for k, v in cache.items() if v.get("pub", "") >= keep_since}
     path.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    print(f"  ETF 審核公告：新解析 {new} 則、失敗 {fail} 則、累積 {len(cache)} 則")
+    print(f"  ETF 審核公告：{time.time() - t0:.0f} 秒、新解析 {new} 則、失敗 {fail} 則、累積 {len(cache)} 則")
     return sorted(cache.values(), key=lambda n: (n["pub"], n["id"]), reverse=True)
 
 
@@ -216,7 +219,7 @@ def parse_holdings(page: str):
     return _iso(*m.groups()), h
 
 
-def fetch_holdings(state_dir: Path, etf_codes: list, workers: int = 4) -> tuple:
+def fetch_holdings(state_dir: Path, etf_codes: list, workers: int = 6, budget: float = 240) -> tuple:
     path, mpath = state_dir / "etf_hold.json", state_dir / "etf_moves.json"
     try:
         st = json.loads(path.read_text(encoding="utf-8"))
@@ -230,11 +233,15 @@ def fetch_holdings(state_dir: Path, etf_codes: list, workers: int = 4) -> tuple:
     recheck = (date.today() - timedelta(days=30)).isoformat()
     # 之前確認過「不是台股 ETF」（例如美股、日股 ETF）的，30 天內不再抓
     todo = [c for c in etf_codes if not (st.get(c, {}).get("tw") is False and st[c].get("chk", "") >= recheck)]
+    # 時間有限：最久沒抓到的先抓，沒抓完的下次再抓
+    todo.sort(key=lambda c: st.get(c, {}).get("t", ""))
+    deadline = time.time() + budget
 
     def one(code):
+        if time.time() > deadline:
+            return code, (None, None)
         try:
-            time.sleep(0.3)
-            return code, parse_holdings(_get(MDJ.format(code), timeout=25).decode("utf-8", "ignore"))
+            return code, parse_holdings(_get(MDJ.format(code), timeout=12, retries=1).decode("utf-8", "ignore"))
         except Exception:
             return code, (None, None)
 
@@ -250,9 +257,10 @@ def fetch_holdings(state_dir: Path, etf_codes: list, workers: int = 4) -> tuple:
         ok += 1
         cur = st.get(code) or {}
         if not cur.get("h") or cur.get("tw") is False:
-            st[code] = {"d": d, "h": h}
+            st[code] = {"d": d, "h": h, "t": today}
             continue
         if d <= cur.get("d", ""):
+            cur["t"] = today
             continue
         prev = cur["h"]
         if len(h) < 0.5 * len(prev):   # 資料不完整（網站暫時異常），這次不更新
@@ -268,13 +276,13 @@ def fetch_holdings(state_dir: Path, etf_codes: list, workers: int = 4) -> tuple:
                 kind = "inc" if extra > 0 else "dec"
             if kind:
                 moves.append({"d": d, "pd": cur["d"], "etf": code, "c": c, "k": kind, "lots": round(extra / 1000)})
-        st[code] = {"d": d, "h": h, "pd": cur["d"]}
+        st[code] = {"d": d, "h": h, "pd": cur["d"], "t": today}
     since = (date.today() - timedelta(days=40)).isoformat()
     moves = [m for m in moves if m["d"] >= since]
     path.write_text(json.dumps(st, separators=(",", ":"), sort_keys=True), encoding="utf-8")
     mpath.write_text(json.dumps(moves, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     n_tw = sum(1 for v in st.values() if v.get("h"))
-    print(f"  ETF 持股：抓 {len(todo)} 檔、成功 {ok} 檔、台股 ETF {n_tw} 檔、新快照 {new_snap} 檔、近期異動 {len(moves)} 筆")
+    print(f"  ETF 持股：{time.time() - deadline + budget:.0f} 秒、要抓 {len(todo)} 檔、成功 {ok} 檔、台股 ETF {n_tw} 檔、新快照 {new_snap} 檔、近期異動 {len(moves)} 筆")
     return st, moves
 
 
